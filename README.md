@@ -80,8 +80,11 @@ unfinished_batches, stray_batch_ends, bad_columns, peer_ready`.
 * `tests/` host tests (`ctest`): formatting, header, batching, modes, rotation by size and lines,
   numbering, on_change and repeat-on-rotate, fault injection, datagram drop / MTU / resends, and the
   golden files for the Android receiver (`tests/golden`, regenerate with `golden_gen tests/golden write`).
-* `android/` the Java receiver and file writer (same naming, rotation and line format).
-* `tools/analyze.py` reads the files, turns counters into rates, joins streams.
+* `android/` the Java receiver and file writer `csvlogger.CsvLogger` (same naming, rotation and line
+  format as the C++ file sink; it is Java, not Kotlin, because the Android app is pure Java). Tests:
+  `android/run_tests.sh` (javac + JUnit 4, includes the golden files). The app carries a copy of the class.
+* `tools/analyze.py` reads the files: summary, per-second rates, AIR vs DROP split of a window,
+  boot_us to wall time through the `krono` stream. Tests: `python3 tools/test_analyze.py`.
 
 Build and test on the host (memory-limited, like any build on this machine):
 
