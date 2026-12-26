@@ -368,10 +368,12 @@ private:
                 sink_->write(csv_log::line_kind::snapshot, last_row_);
             }
         }
+        // A row that goes out does not set ready_: after the peer came back,
+        // maintain() must still see the edge and send the header (a reader
+        // drops rows until it has one).
         if (sink_->write(csv_log::line_kind::row, row))
         {
             ++rows_;
-            ready_ = true;
         }
         else
         {

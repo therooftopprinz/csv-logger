@@ -165,6 +165,43 @@ static void test_every_row_has_no_snapshot()
     CHECK_EQ(w.sent.size(), size_t(1));  // the header only
 }
 
+// A peer that comes back is sent rows before the next maintain(); the header
+// (and the snapshot) must still go out at that maintain(), not up to 60 s later.
+static void test_reconnect_with_rows_before_maintain(csv_logger::mode_t mode)
+{
+    wire w;
+    csv_logger::set_boot_number(4);
+    csv_logger l(make(w));
+    l.set_header({"a"});
+    l.set_mode(mode);
+    auto tick = [&](int v)
+    {
+        g_clock_us += 2000000;
+        l.batch_begin();
+        l.column(0, v);
+        l.batch_end();
+        csv_logger::maintain();
+    };
+    tick(1);
+    tick(2);
+    w.ready = false;
+    tick(3);
+    w.ready = true;
+    w.sent.clear();
+    tick(4);
+    const bool change = mode == csv_logger::on_change;
+    CHECK_EQ(w.sent.size(), size_t(change ? 3 : 2));
+    CHECK_EQ(w.sent[0].substr(0, 14), "rov.c6_tx.4 D ");
+    CHECK_EQ(w.sent[1], std::string("rov.c6_tx.4 ") + (change ? "C" : "H") + " boot_us,a");
+    if (change)
+    {
+        CHECK_EQ(w.sent[2].substr(0, 14), "rov.c6_tx.4 S ");
+    }
+    w.sent.clear();
+    tick(5);  // once only
+    CHECK_EQ(w.sent.size(), size_t(1));
+}
+
 static void test_name_cleaned()
 {
     wire w;
@@ -183,6 +220,8 @@ int main()
     test_exact_mtu_fits();
     test_resends();
     test_every_row_has_no_snapshot();
+    test_reconnect_with_rows_before_maintain(csv_logger::every_row);
+    test_reconnect_with_rows_before_maintain(csv_logger::on_change);
     test_name_cleaned();
     TEST_MAIN_END();
 }
