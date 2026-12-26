@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.16)
+project(csv_logger LANGUAGES CXX)
+
+# Header-only: link csv_logger::csv_logger (or add include/ to the path).
+add_library(csv_logger INTERFACE)
+add_library(csv_logger::csv_logger ALIAS csv_logger)
+target_include_directories(csv_logger INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(csv_logger INTERFACE cxx_std_17)
+
+option(CSV_LOGGER_TESTS "Build the host tests" ON)
+if(CSV_LOGGER_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    enable_testing()
+    find_package(Threads REQUIRED)
+    foreach(t format_test logger_test file_test datagram_test)
+        add_executable(${t} tests/${t}.cpp)
+        target_link_libraries(${t} PRIVATE csv_logger Threads::Threads)
+        target_compile_options(${t} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        add_test(NAME ${t} COMMAND ${t})
+    endforeach()
+    add_executable(golden_gen tests/golden_gen.cpp)
+    target_link_libraries(golden_gen PRIVATE csv_logger Threads::Threads)
+    add_test(NAME golden COMMAND golden_gen ${CMAKE_CURRENT_SOURCE_DIR}/tests/golden check)
+endif()
